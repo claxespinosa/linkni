@@ -16,6 +16,21 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  async redirects() {
+    return [
+      {
+        source: '/the-sund-blend',
+        has: [
+          {
+            type: 'host',
+            value: 'linkni.adesarrolloweb.com',
+          },
+        ],
+        destination: 'https://linkni.mx/the-sund-blend',
+        permanent: true, // HTTP 301
+      },
+    ];
+  },
 };
 
 export default nextConfig;
