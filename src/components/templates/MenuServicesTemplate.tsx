@@ -3,46 +3,7 @@
 import React, { useState, useEffect } from "react";
 import Image from "next/image";
 import { BusinessProfile, Product } from "../../data/businesses";
-
-const linkniImageLoader = ({ src, width, quality }: { src: string; width: number; quality?: number }) => {
-  if (!src) return "";
-
-  // A. Si decides poner el logo de Linkni localmente en tu proyecto Next.js (recomendado para assets de la marca)
-  if (src.startsWith('/') && !src.startsWith('/api/')) {
-    return `/linkni-opt?url=${encodeURIComponent(src)}&w=${width}&q=${quality || 75}`;
-  }
-
-  // B. Si la URL ya viene con formato de nuestra API
-  if (src.startsWith('/api/media/')) {
-    return `/linkni-opt?url=${encodeURIComponent(src)}&w=${width}&q=${quality || 75}`;
-  }
-
-  // C. Extracción limpia de la Raíz de Supabase
-  try {
-    let storagePath = "";
-
-    // Extraemos todo lo que está después de "public/" o "authenticated/" (obtiene Bucket + Carpetas + Archivo)
-    if (src.includes('/object/public/')) {
-      storagePath = src.split('/object/public/')[1]; 
-    } else if (src.includes('/object/authenticated/')) {
-      storagePath = src.split('/object/authenticated/')[1];
-    } else {
-      // Por si en la base de datos se guardó la ruta relativa (ej: "/business-assets/...")
-      const urlWithoutParams = src.split('?')[0];
-      storagePath = urlWithoutParams.replace(/^https?:\/\/[^\/]+\//, '');
-      storagePath = storagePath.replace(/^\//, ''); // Quitar barra inicial
-    }
-
-    if (!storagePath.match(/\.(png|jpe?g|webp|gif)$/i)) {
-      storagePath += '.png';
-    }
-
-    const finalPath = `/api/media/${storagePath}`;
-    return `/linkni-opt?url=${encodeURIComponent(finalPath)}&w=${width}&q=${quality || 75}`;
-  } catch (e) {
-    return src;
-  }
-};
+import { toMediaProxySrc } from "../../lib/image-loader";
 
 const generateUTMLink = (rawUrl: string | undefined, slug: string) => {
   if (!rawUrl) return "";
@@ -177,9 +138,7 @@ export default function MenuServicesTemplate({
         <div className="tpl-card-img-box">
           {item.imgUrl ? (
             <Image
-              loader={linkniImageLoader}
-              //src={getCleanImageUrl(item.imgUrl, business.slug)}
-              src={item.imgUrl}
+              src={toMediaProxySrc(item.imgUrl)}
               alt={item.name}
               fill
               className="object-cover"
@@ -275,9 +234,7 @@ export default function MenuServicesTemplate({
       <header className="tpl-header">
         {business.logoUrl ? (
           <Image
-            loader={linkniImageLoader}
-            src={business.logoUrl}
-            //src={getCleanImageUrl(business.logoUrl, business.slug)}
+            src={toMediaProxySrc(business.logoUrl)}
             alt={`Logo de ${business.name}`}
             width={120}
             height={120}

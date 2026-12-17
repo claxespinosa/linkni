@@ -136,7 +136,7 @@ export default function BusinessPage() {
           <span>Impulsado por</span>
           <Image 
             //src="https://mlwyhzquiamzgiywtycn.supabase.co/storage/v1/object/public/business-assets/img/linkni-logo.png"
-            src="/api/media/img/linkni-logo.png"
+            src="/api/media/business-assets/img/linkni-logo.png"
             alt="Logo Linkni"
             width={40}
             height={16} /* Ajusta el alto según la proporción real de tu logo */

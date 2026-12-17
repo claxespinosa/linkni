@@ -1,34 +1,36 @@
 import { Metadata } from "next";
-import { createClient } from "../../lib/supabase";
+import { createServerSupabaseClient } from "../../lib/supabase-server";
+import { getSiteUrl } from "../../lib/site-url";
 import ClientPage from "./ClientPage";
 
-// Ajuste para soportar params asíncronos en las versiones nuevas de Next.js
 type Props = {
-  params: Promise<{ slug: string }> | { slug: string };
+  params: Promise<{ slug: string }>;
 };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  // 1. Extraemos el slug correctamente esperando la promesa
-  const resolvedParams = await Promise.resolve(params);
-  const slug = resolvedParams.slug;
+  const { slug } = await params;
 
-  const supabase = createClient();
-
-  // 2. Buscamos el negocio en Supabase
-  const { data } = await supabase
+  const supabase = await createServerSupabaseClient();
+  const { data, error } = await supabase
     .from("businesses")
     .select("name, tagline, bio, logo_url")
     .eq("slug", slug)
     .maybeSingle();
 
-  // 3. Asignamos la información (ahora sí encontrará a The Sund Blend)
-  const title = data?.name || "Linkni";
-  const description = data?.tagline || data?.bio || "Visita nuestro perfil";
+  if (error || !data) {
+    return {
+      title: "Página no encontrada | Linkni",
+    };
+  }
 
-  // 4. Preparamos el logo con URL absoluta para WhatsApp
-  let imageUrl = data?.logo_url || "";
+  const siteUrl = getSiteUrl();
+  const title = data.name || "Linkni";
+  const description =
+    data.tagline || data.bio || `Sitio oficial de ${title} impulsado por Linkni`;
+
+  let imageUrl = data.logo_url || "";
   if (imageUrl.startsWith("/")) {
-    imageUrl = `https://linkni.mx${imageUrl}`;
+    imageUrl = `${siteUrl}${imageUrl}`;
   }
 
   return {
@@ -37,13 +39,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     openGraph: {
       title,
       description,
-      url: `https://linkni.mx/${slug}`,
+      url: `${siteUrl}/${slug}`,
       siteName: "Linkni",
       images: imageUrl
         ? [
             {
               url: imageUrl,
-              width: 600, // WhatsApp pide ancho y alto explícito para cargar la previa más rápido
+              width: 600,
               height: 600,
               alt: title,
             },
