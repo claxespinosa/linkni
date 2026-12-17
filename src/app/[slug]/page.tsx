@@ -1,6 +1,10 @@
 import { Metadata } from "next";
 import { createServerSupabaseClient } from "../../lib/supabase-server";
 import { getSiteUrl } from "../../lib/site-url";
+import {
+  mapBusinessRowToMetadata,
+  type BusinessMetadataRow,
+} from "../../lib/mappers/business";
 import ClientPage from "./ClientPage";
 
 type Props = {
@@ -15,7 +19,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     .from("businesses")
     .select("name, tagline, bio, logo_url")
     .eq("slug", slug)
-    .maybeSingle();
+    .maybeSingle<BusinessMetadataRow>();
 
   if (error || !data) {
     return {
@@ -24,14 +28,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   }
 
   const siteUrl = getSiteUrl();
-  const title = data.name || "Linkni";
-  const description =
-    data.tagline || data.bio || `Sitio oficial de ${title} impulsado por Linkni`;
-
-  let imageUrl = data.logo_url || "";
-  if (imageUrl.startsWith("/")) {
-    imageUrl = `${siteUrl}${imageUrl}`;
-  }
+  const { title, description, imageUrl } = mapBusinessRowToMetadata(
+    data,
+    siteUrl
+  );
 
   return {
     title: `${title} | Linkni`,

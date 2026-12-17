@@ -1,18 +1,32 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import ProtectedImage from "../../components/ui/ProtectedImage";
 import { createClient } from "../../lib/supabase";
 import {
+  DEFAULT_SOCIAL_CONFIG,
+  DEFAULT_STORE_CONFIG,
+  mapBusinessRowToProfile,
+  mapProfileToBusinessUpdate,
+} from "../../lib/mappers/business";
+import { DEFAULT_BUSINESS } from "../../data/businesses";
+import type {
+  AnalyticsEventMetric,
   BusinessProfile,
-  Product,
+  BusinessRow,
   InfoSection,
+  Product,
   SocialConfig,
   StoreConfig,
-  DEFAULT_BUSINESS,
-} from "../../data/businesses";
+} from "../../types/linkni";
 import { purgarCachePerfil } from "../actions";
+import {
+  getMasterBusinesses,
+  getMasterBusinessAnalytics,
+  updateMasterBusiness,
+  uploadMasterAsset,
+} from "./actions";
 
 export interface DashboardUser {
   id: string;
@@ -23,28 +37,6 @@ interface DashboardClientProps {
   initialUser: DashboardUser;
   isMaster: boolean;
 }
-
-const DEFAULT_SOCIAL_CONFIG: SocialConfig = {
-  showWhatsapp: true,
-  whatsappMessage: "Hola, me gustaría recibir más información.",
-  showInstagram: true,
-  showFacebook: false,
-  showTiktok: false,
-  tiktok: "",
-  showCustomLink: false,
-  customLinkLabel: "",
-  customLinkUrl: "",
-  showGoogleReviews: false,
-  googleReviewsUrl: "",
-  googleRating: "5.0",
-};
-
-const DEFAULT_STORE_CONFIG: StoreConfig = {
-  isOpen: true,
-  closedMessage: "Cerrado por el momento. Abrimos a las 9:00 AM",
-  shippingCost: 0,
-  minOrder: 0,
-};
 
 const getSecurePreviewUrl = (url: string | undefined) => {
   if (!url) return "";
@@ -68,10 +60,11 @@ export default function DashboardClient({
   const router = useRouter();
 
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [activeTab, setActiveTab] = useState<"metricas" | "editor" | "perfil">("editor");
   const userEmail = initialUser.email;
-  const [allBusinesses, setAllBusinesses] = useState<any[]>([]);
+  const [allBusinesses, setAllBusinesses] = useState<BusinessRow[]>([]);
   const [businessId, setBusinessId] = useState<string | null>(null);
 
   // Estados para cambiar contraseña
@@ -105,55 +98,45 @@ export default function DashboardClient({
     setBusiness({ ...business, storeConfig: { ...storeC, ...patch } });
   };
 
-  const selectBusinessRow = async (bizData: any) => {
+  const selectBusinessRow = useCallback(async (bizData: BusinessRow) => {
     setBusinessId(bizData.id);
-    setBusiness({
-      slug: bizData.slug,
-      templateType: bizData.template_type,
-      name: bizData.name,
-      tagline: bizData.tagline || "",
-      bio: bizData.bio || "",
-      whatsapp: bizData.whatsapp || "",
-      instagram: bizData.instagram || "",
-      facebook: bizData.facebook || "",
-      logoUrl: bizData.logo_url || "",
-      socialConfig: {
-        ...DEFAULT_SOCIAL_CONFIG,
-        showInstagram: Boolean(bizData.instagram),
-        showFacebook: Boolean(bizData.facebook),
-        ...(bizData.social_config || {}),
-      },
-      storeConfig: {
-        ...DEFAULT_STORE_CONFIG,
-        ...(bizData.store_config || {}),
-      },
-      theme: bizData.theme || { primary: "#111827", secondary: "#4B5563", bgLight: "#F7F3F0" },
-      categories: bizData.categories || [],
-      products: bizData.products || [],
-      infoSections: bizData.info_sections || [],
+    setBusiness(mapBusinessRowToProfile(bizData));
 
-      customClubLabel: bizData.custom_labels?.club_module || "",
-    });
-
-    const { data: events } = await supabase
-      .from("analytics_events")
-      .select("event_type, item_name, value")
-      .eq("business_id", bizData.id);
+    let events: AnalyticsEventMetric[] | null = null;
+    if (isMaster) {
+      try {
+        events = await getMasterBusinessAnalytics(bizData.id);
+      } catch {
+        events = null;
+      }
+    } else {
+      const { data } = await supabase
+        .from("analytics_events")
+        .select("event_type, item_name, value")
+        .eq("business_id", bizData.id)
+        .returns<AnalyticsEventMetric[]>();
+      events = data;
+    }
 
     if (events) {
       const views = events.filter((e) => e.event_type === "page_view").length;
-      const waClicks = events.filter((e) => e.event_type === "whatsapp_click" || e.event_type === "product_click").length;
+      const waClicks = events.filter(
+        (e) => e.event_type === "whatsapp_click" || e.event_type === "product_click"
+      ).length;
 
       let revenue = 0;
-      events.filter((e) => e.event_type === "checkout_intent").forEach((e) => {
-        revenue += Number(e.value || 0);
-      });
+      events
+        .filter((e) => e.event_type === "checkout_intent")
+        .forEach((e) => {
+          revenue += Number(e.value || 0);
+        });
 
       const prodCounts: Record<string, number> = {};
       events
         .filter((e) => e.event_type === "product_click" && e.item_name)
         .forEach((e) => {
-          prodCounts[e.item_name] = (prodCounts[e.item_name] || 0) + 1;
+          const itemName = e.item_name as string;
+          prodCounts[itemName] = (prodCounts[itemName] || 0) + 1;
         });
 
       const topProducts = Object.entries(prodCounts)
@@ -165,41 +148,59 @@ export default function DashboardClient({
     } else {
       setStats({ views: 0, whatsappClicks: 0, totalRevenue: 0, topProducts: [] });
     }
-  };
+  }, [isMaster, supabase]);
+
+  const loadDashboard = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
+
+    try {
+      if (isMaster) {
+        const list = await getMasterBusinesses();
+
+        if (list.length > 0) {
+          setAllBusinesses(list);
+          await selectBusinessRow(list[0]);
+        } else {
+          setAllBusinesses([]);
+          setBusinessId(null);
+        }
+      } else {
+        const { data: bizData, error } = await supabase
+          .from("businesses")
+          .select("*")
+          .eq("email", initialUser.email)
+          .maybeSingle<BusinessRow>();
+
+        if (error) {
+          setLoadError(`Error al consultar tu negocio: ${error.message}`);
+          return;
+        }
+
+        if (bizData) {
+          await selectBusinessRow(bizData);
+        } else {
+          setBusinessId(null);
+        }
+      }
+    } catch (err) {
+      const message =
+        err instanceof Error
+          ? err.message
+          : "Ocurrió un error inesperado al conectar con Supabase.";
+      setLoadError(message);
+    } finally {
+      setLoading(false);
+    }
+  }, [initialUser.email, isMaster, selectBusinessRow, supabase]);
 
   useEffect(() => {
     if (typeof window !== "undefined" && window.location.search.includes("reset=true")) {
       setActiveTab("perfil");
     }
 
-    const loadDashboard = async () => {
-      if (isMaster) {
-        const { data: list } = await supabase
-          .from("businesses")
-          .select("*")
-          .order("created_at", { ascending: false });
-
-        if (list && list.length > 0) {
-          setAllBusinesses(list);
-          await selectBusinessRow(list[0]);
-        }
-      } else {
-        const { data: bizData } = await supabase
-          .from("businesses")
-          .select("*")
-          .eq("email", initialUser.email)
-          .single();
-
-        if (bizData) {
-          await selectBusinessRow(bizData);
-        }
-      }
-
-      setLoading(false);
-    };
-
     loadDashboard();
-  }, [initialUser.email, isMaster]);
+  }, [loadDashboard]);
 
   const handleSave = async () => {
     setSaving(true);
@@ -209,32 +210,29 @@ export default function DashboardClient({
       return;
     }
 
-    const { error } = await supabase
-      .from("businesses")
-      .update({
-        name: business.name,
-        tagline: business.tagline,
-        bio: business.bio,
-        whatsapp: business.whatsapp,
-        instagram: business.instagram,
-        facebook: business.facebook,
-        logo_url: business.logoUrl,
-        social_config: business.socialConfig,
-        store_config: business.storeConfig,
-        theme: business.theme,
-        categories: business.categories,
-        products: business.products,
-        info_sections: business.infoSections,
-        custom_labels: {
-          club_module: business.customClubLabel || "Club & Socios",
-        },
-      })
-      .eq("id", businessId);
+    const updatePayload = mapProfileToBusinessUpdate(business);
+    let saveError: string | undefined;
+
+    if (isMaster) {
+      const result = await updateMasterBusiness(businessId, updatePayload);
+      saveError = result.error;
+    } else {
+      const { error } = await supabase
+        .from("businesses")
+        .update(updatePayload)
+        .eq("id", businessId);
+      saveError = error?.message;
+    }
 
     setSaving(false);
-    if (error) {
-      alert("Error al guardar: " + error.message);
+    if (saveError) {
+      alert("Error al guardar: " + saveError);
     } else {
+      if (isMaster) {
+        setAllBusinesses((prev) =>
+          prev.map((b) => (b.id === businessId ? { ...b, ...updatePayload } : b))
+        );
+      }
       purgarCachePerfil(business.slug);
       alert("¡Cambios publicados en tu página!");
     }
@@ -272,6 +270,22 @@ export default function DashboardClient({
       alert("La imagen debe pesar menos de 2 MB.");
       return;
     }
+
+    if (isMaster) {
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("slug", business.slug);
+
+      const result = await uploadMasterAsset(formData);
+      if (result.error || !result.url) {
+        alert("Error al subir imagen: " + (result.error || "Respuesta inválida"));
+        return;
+      }
+
+      onSuccess(result.url);
+      return;
+    }
+
     const fileExt = file.name.split(".").pop();
     const filePath = `${business.slug}/${Date.now()}.${fileExt}`;
 
@@ -342,6 +356,42 @@ export default function DashboardClient({
     return (
       <div className="lk-admin-page flex items-center justify-center">
         <p className="text-sm font-bold text-slate-400">Cargando panel...</p>
+      </div>
+    );
+  }
+
+  if (loadError || !businessId) {
+    return (
+      <div className="lk-admin-page flex items-center justify-center px-4">
+        <div className="lk-admin-card w-full max-w-md text-center space-y-4">
+          <h1 className="text-lg font-black text-slate-900">
+            {loadError ? "No se pudo cargar tu panel" : "Sin negocio asignado"}
+          </h1>
+          <p className="text-xs text-slate-600 leading-relaxed">
+            {loadError
+              ? loadError
+              : `Tu cuenta (${userEmail}) aún no tiene un negocio vinculado en Linkni. Si acabas de registrarte o cambiar de correo, contacta a soporte para activar tu página.`}
+          </p>
+          <div className="flex flex-col sm:flex-row gap-2 justify-center pt-2">
+            <button
+              type="button"
+              onClick={loadDashboard}
+              className="lk-admin-btn py-2.5 px-4"
+            >
+              Reintentar
+            </button>
+            <button
+              type="button"
+              onClick={async () => {
+                await supabase.auth.signOut();
+                router.replace("/login");
+              }}
+              className="lk-admin-btn-secondary py-2.5 px-4 text-red-600"
+            >
+              Cerrar sesión
+            </button>
+          </div>
+        </div>
       </div>
     );
   }

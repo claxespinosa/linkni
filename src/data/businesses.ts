@@ -1,78 +1,21 @@
-export type LinkniTemplateType =
-  | "contacto-perfil"
-  | "menu-servicios"
-  | "tienda-pedidos"
-  | "agenda-citas";
+export type {
+  AnalyticsEventMetric,
+  AnalyticsEventRow,
+  AnalyticsEventType,
+  BusinessProfile,
+  BusinessRow,
+  BusinessTheme,
+  CustomLabels,
+  InfoSection,
+  InfoSectionBullet,
+  LinkniTemplateType,
+  PlanStatus,
+  Product,
+  SocialConfig,
+  StoreConfig,
+} from "../types/linkni";
 
-export interface Product {
-  id: string;
-  category?: string;
-  name: string;
-  tag?: string;
-  description: string;
-  keyAssets: string[];
-  benefits: string;
-  imgUrl?: string;
-  price?: string;
-  options?: string;
-  customLink?: string;
-}
-
-export interface InfoSection {
-  id: string;
-  badge?: string;
-  title: string;
-  description: string;
-  bullets: { bold?: string; text: string }[];
-  ctaText: string;
-  whatsappMessage: string;
-  customLink?: string;
-}
-
-export interface SocialConfig {
-  showWhatsapp?: boolean;
-  whatsappMessage?: string;
-  showInstagram?: boolean;
-  showFacebook?: boolean;
-  showTiktok?: boolean;
-  tiktok?: string;
-  showCustomLink?: boolean;
-  customLinkLabel?: string;
-  customLinkUrl?: string;
-  showGoogleReviews?: boolean;
-  googleReviewsUrl?: string;
-  googleRating?: string;
-}
-
-export interface StoreConfig {
-  isOpen?: boolean;
-  closedMessage?: string;
-  shippingCost?: number;
-  minOrder?: number;
-}
-
-export interface BusinessProfile {
-  slug: string;
-  templateType: LinkniTemplateType;
-  name: string;
-  tagline: string;
-  bio: string;
-  whatsapp: string;
-  instagram?: string;
-  facebook?: string;
-  logoUrl?: string;
-  socialConfig?: SocialConfig;
-  storeConfig?: StoreConfig;
-  customClubLabel?: string;
-  theme: {
-    primary: string;
-    secondary: string;
-    bgLight: string;
-  };
-  categories: string[];
-  products: Product[];
-  infoSections?: InfoSection[];
-}
+import type { BusinessProfile } from "../types/linkni";
 
 export const DEFAULT_BUSINESS: BusinessProfile = {
   slug: "",
@@ -90,6 +33,13 @@ export const DEFAULT_BUSINESS: BusinessProfile = {
     showWhatsapp: true,
     whatsappMessage: "Hola, me gustaría más información.",
   },
+  storeConfig: {
+    isOpen: true,
+    closedMessage: "Cerrado por el momento.",
+    shippingCost: 0,
+    minOrder: 0,
+  },
+  customLabels: {},
   categories: [],
   products: [],
   infoSections: [],

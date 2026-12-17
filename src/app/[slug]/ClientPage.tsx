@@ -2,8 +2,13 @@
 
 import React, { useEffect, useState } from "react";
 import { notFound, useParams } from "next/navigation";
-import { BusinessProfile } from "../../data/businesses";
+import type {
+  AnalyticsEventRow,
+  BusinessProfile,
+  BusinessRow,
+} from "../../types/linkni";
 import { createClient } from "../../lib/supabase";
+import { mapBusinessRowToProfile } from "../../lib/mappers/business";
 import MenuServicesTemplate from "../../components/templates/MenuServicesTemplate";
 import ProtectedImage from "../../components/ui/ProtectedImage";
 import BackToTop from "../../components/ui/BackToTop";
@@ -18,7 +23,6 @@ export default function BusinessPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Si los params aún no han hidratado en el cliente, esperar
     if (!slug) return;
 
     let isMounted = true;
@@ -29,7 +33,7 @@ export default function BusinessPage() {
           .from("businesses")
           .select("*")
           .eq("slug", slug)
-          .maybeSingle();
+          .maybeSingle<BusinessRow>();
 
         if (error) {
           console.error("Error al consultar negocio en Supabase:", error);
@@ -37,29 +41,17 @@ export default function BusinessPage() {
 
         if (data && isMounted) {
           setBusinessId(data.id);
-          setBusiness({
-            slug: data.slug,
-            templateType: data.template_type,
-            name: data.name,
-            tagline: data.tagline || "",
-            bio: data.bio || "",
-            whatsapp: data.whatsapp || "",
-            instagram: data.instagram || "",
-            facebook: data.facebook || "",
-            logoUrl: data.logo_url || "",
-            socialConfig: data.social_config || {},
-            theme: data.theme || { primary: "#111827", secondary: "#4B5563", bgLight: "#F7F3F0" },
-            categories: data.categories || [],
-            products: data.products || [],
-            infoSections: data.info_sections || [],
-            customClubLabel: (data as any).custom_labels?.club_module || 'Club & Socios',
-          });
+          setBusiness(
+            mapBusinessRowToProfile(data, { defaultClubLabel: "Club & Socios" })
+          );
 
-          // Registrar visita silenciosa
-          await supabase.from("analytics_events").insert({
+          const pageViewEvent: AnalyticsEventRow = {
             business_id: data.id,
             event_type: "page_view",
-          });
+            item_name: null,
+            value: null,
+          };
+          await supabase.from("analytics_events").insert(pageViewEvent);
         }
       } catch (err) {
         console.error("Fallo inesperado al conectar con Supabase:", err);
@@ -82,14 +74,15 @@ export default function BusinessPage() {
     itemName?: string
   ) => {
     if (!businessId) return;
-    await supabase.from("analytics_events").insert({
+    const event: AnalyticsEventRow = {
       business_id: businessId,
       event_type: eventType,
       item_name: itemName || null,
-    });
+      value: null,
+    };
+    await supabase.from("analytics_events").insert(event);
   };
 
-  // Spinner neutro mientras resuelve la consulta en el cliente
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#f8f9fa]">
@@ -98,7 +91,6 @@ export default function BusinessPage() {
     );
   }
 
-  // Si terminó de cargar y no existe ese slug en la base de datos, dispara el 404
   if (!business) {
     notFound();
   }
@@ -131,15 +123,14 @@ export default function BusinessPage() {
     >
       <div className="flex-1">{renderTemplate()}</div>
 
-    <footer className="lk-powered-footer mt-auto">
+      <footer className="lk-powered-footer mt-auto">
         <a href="/" className="lk-powered-badge flex items-center justify-center gap-1.5">
           <span>Impulsado por</span>
-          <ProtectedImage 
-            //src="https://mlwyhzquiamzgiywtycn.supabase.co/storage/v1/object/public/business-assets/img/linkni-logo.png"
+          <ProtectedImage
             src="/api/media/business-assets/img/linkni-logo.png"
             alt="Logo Linkni"
             width={40}
-            height={16} /* Ajusta el alto según la proporción real de tu logo */
+            height={16}
             className="lk-powered-brand object-contain"
           />
           <span>© {new Date().getFullYear()}</span>
