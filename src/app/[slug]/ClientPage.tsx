@@ -5,7 +5,7 @@ import { notFound, useParams } from "next/navigation";
 import { BusinessProfile } from "../../data/businesses";
 import { createClient } from "../../lib/supabase";
 import MenuServicesTemplate from "../../components/templates/MenuServicesTemplate";
-import Image from "next/image";
+import ProtectedImage from "../../components/ui/ProtectedImage";
 import BackToTop from "../../components/ui/BackToTop";
 
 export default function BusinessPage() {
@@ -134,7 +134,7 @@ export default function BusinessPage() {
     <footer className="lk-powered-footer mt-auto">
         <a href="/" className="lk-powered-badge flex items-center justify-center gap-1.5">
           <span>Impulsado por</span>
-          <Image 
+          <ProtectedImage 
             //src="https://mlwyhzquiamzgiywtycn.supabase.co/storage/v1/object/public/business-assets/img/linkni-logo.png"
             src="/api/media/business-assets/img/linkni-logo.png"
             alt="Logo Linkni"

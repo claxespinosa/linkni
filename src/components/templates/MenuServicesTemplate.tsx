@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import Image from "next/image";
+import ProtectedImage from "../ui/ProtectedImage";
 import { BusinessProfile, Product } from "../../data/businesses";
 import { toMediaProxySrc } from "../../lib/image-loader";
 
@@ -137,7 +137,7 @@ export default function MenuServicesTemplate({
       <article key={item.id} className="tpl-card">
         <div className="tpl-card-img-box">
           {item.imgUrl ? (
-            <Image
+            <ProtectedImage
               src={toMediaProxySrc(item.imgUrl)}
               alt={item.name}
               fill
@@ -233,7 +233,7 @@ export default function MenuServicesTemplate({
       {/* HEADER DEL CLIENTE */}
       <header className="tpl-header">
         {business.logoUrl ? (
-          <Image
+          <ProtectedImage
             src={toMediaProxySrc(business.logoUrl)}
             alt={`Logo de ${business.name}`}
             width={120}

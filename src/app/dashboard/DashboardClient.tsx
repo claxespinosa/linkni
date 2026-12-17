@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import Image from "next/image";
+import ProtectedImage from "../../components/ui/ProtectedImage";
 import { createClient } from "../../lib/supabase";
 import {
   BusinessProfile,
@@ -354,7 +354,7 @@ export default function DashboardClient({
       <header className="lk-admin-topbar">
         <div className="max-w-xl mx-auto px-4 h-14 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
-            <Image
+            <ProtectedImage
               src="/api/media/business-assets/img/linkni-logo.png"
               alt="Logo Linkni"
               width={40}
@@ -969,7 +969,7 @@ export default function DashboardClient({
       <footer className="lk-powered-footer mt-auto">
         <a href="/" className="lk-powered-badge flex items-center justify-center gap-1.5">
           <span>Impulsado por</span>
-          <Image
+          <ProtectedImage
             src="/api/media/business-assets/img/linkni-logo.png"
             alt="Logo Linkni"
             width={40}

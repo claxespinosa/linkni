@@ -197,3 +197,24 @@ body {
 .btn-contact {
   border-radius: 30px;
 }
+
+/* Protección de medios contra arrastre, selección y callout móvil */
+img[src*="/api/media/"],
+.lk-no-extract {
+  pointer-events: none !important;
+  user-select: none !important;
+  -webkit-user-select: none !important;
+  -webkit-user-drag: none !important;
+  -webkit-touch-callout: none !important;
+}
+
+.lk-img-shield {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  background: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
+  -webkit-touch-callout: none;
+}
